@@ -1582,7 +1582,7 @@ def _gemini_url(model, action="generateContent"):
     return f"{GEMINI_BASE}/{model}:{action}?key={CFG['GEMINI_API_KEY']}"
 
 
-def call_gemini(b64data, mime, prompt, model="gemini-2.5-flash"):
+def call_gemini(b64data, mime, prompt, model="gemini-3.6-flash"):
     payload = {
         "contents": [{"parts": [
             {"text": prompt},
@@ -1599,7 +1599,7 @@ def call_gemini(b64data, mime, prompt, model="gemini-2.5-flash"):
     return d["candidates"][0]["content"]["parts"][0]["text"]
 
 
-def call_gemini_multi(frames, prompt, model="gemini-2.5-flash"):
+def call_gemini_multi(frames, prompt, model="gemini-3.6-flash"):
     parts = [{"text": prompt}]
     for frame in frames:
         if isinstance(frame, dict):
@@ -1772,12 +1772,12 @@ def _build_strategies(kind, *args, prompt=""):
         frames = args[0]
         s = [
             # Google Gemini — tried first (fastest, most reliable)
-            ("\u2606 Gemini 2.5 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-2.5-flash")),
-            ("\u2606 Gemini 3 Flash Preview", lambda: call_gemini_multi(frames, prompt, "gemini-3-flash-preview")),
-            ("\u2606 Gemini 2.0 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-2.0-flash")),
-            ("\u2606 Gemini 2.0 Flash Lite", lambda: call_gemini_multi(frames, prompt, "gemini-2.0-flash-lite")),
-            ("\u2606 Gemini 2.5 Pro", lambda: call_gemini_multi(frames, prompt, "gemini-2.5-pro")),
-            ("\u2606 Gemini 3 Pro Preview", lambda: call_gemini_multi(frames, prompt, "gemini-3-pro-preview")),
+            ("\u2606 Gemini 3.6 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-3.6-flash")),
+            ("\u2606 Gemini 3.7 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-3.7-flash")),
+            ("\u2606 Gemini 3.5 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-3.5-flash")),
+            ("\u2606 Gemini 3.1 Flash Lite", lambda: call_gemini_multi(frames, prompt, "gemini-3.1-flash-lite")),
+            ("\u2606 Gemini Flash Latest", lambda: call_gemini_multi(frames, prompt, "gemini-flash-latest")),
+            ("\u2606 Gemini 3.1 Pro Preview", lambda: call_gemini_multi(frames, prompt, "gemini-3.1-pro-preview")),
             # OpenAI / Anthropic
             ("\u2606 OpenAI gpt-4o-mini", lambda: call_openai_multi(frames, prompt, "gpt-4o-mini")),
             ("\u2606 Anthropic Claude Sonnet", lambda: call_anthropic_multi(frames, prompt, "claude-sonnet-4-5")),
@@ -1814,12 +1814,12 @@ def _build_strategies(kind, *args, prompt=""):
         img_b64, mime = args
         s = [
             # Google Gemini — tried first (fastest, most reliable)
-            ("\u2606 Gemini 2.5 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-2.5-flash")),
-            ("\u2606 Gemini 3 Flash Preview", lambda: call_gemini(img_b64, mime, prompt, "gemini-3-flash-preview")),
-            ("\u2606 Gemini 2.0 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-2.0-flash")),
-            ("\u2606 Gemini 2.0 Flash Lite", lambda: call_gemini(img_b64, mime, prompt, "gemini-2.0-flash-lite")),
-            ("\u2606 Gemini 2.5 Pro", lambda: call_gemini(img_b64, mime, prompt, "gemini-2.5-pro")),
-            ("\u2606 Gemini 3 Pro Preview", lambda: call_gemini(img_b64, mime, prompt, "gemini-3-pro-preview")),
+            ("\u2606 Gemini 3.6 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.6-flash")),
+            ("\u2606 Gemini 3.7 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.7-flash")),
+            ("\u2606 Gemini 3.5 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.5-flash")),
+            ("\u2606 Gemini 3.1 Flash Lite", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.1-flash-lite")),
+            ("\u2606 Gemini Flash Latest", lambda: call_gemini(img_b64, mime, prompt, "gemini-flash-latest")),
+            ("\u2606 Gemini 3.1 Pro Preview", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.1-pro-preview")),
             # OpenAI / Anthropic
             ("\u2606 OpenAI gpt-4o-mini", lambda: call_openai(img_b64, mime, prompt, "gpt-4o-mini")),
             ("\u2606 Anthropic Claude Sonnet", lambda: call_anthropic(img_b64, mime, prompt, "claude-sonnet-4-5")),
@@ -2090,12 +2090,12 @@ def _list_models():
         # Zhipu AI
         ("\u2606 ZAI Glm-4.5-Flash",              "ZAI_API_KEY"),
         # Google Gemini
-        ("\u2606 Gemini 2.5 Flash",           "GEMINI_API_KEY"),
-        ("\u2606 Gemini 3 Flash Preview",     "GEMINI_API_KEY"),
-        ("\u2606 Gemini 2.0 Flash",           "GEMINI_API_KEY"),
-        ("\u2606 Gemini 2.0 Flash Lite",      "GEMINI_API_KEY"),
-        ("\u2606 Gemini 2.5 Pro",             "GEMINI_API_KEY"),
-        ("\u2606 Gemini 3 Pro Preview",       "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.6 Flash",           "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.7 Flash",           "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.5 Flash",           "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.1 Flash Lite",      "GEMINI_API_KEY"),
+        ("\u2606 Gemini Flash Latest",        "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.1 Pro Preview",     "GEMINI_API_KEY"),
         # OpenRouter
         ("\u2606 OpenRouter configured vision model", "OPENROUTER_API_KEY"),
         # First-party / gateway vision providers
