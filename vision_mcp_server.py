@@ -241,25 +241,21 @@ def handle_http_request(environ, start_response):
 
 def run_stdio():
     """Run MCP server over stdin/stdout (default)."""
-    buf = ""
     while True:
         try:
-            chunk = sys.stdin.read(4096)
-            if not chunk:
+            line = sys.stdin.readline()
+            if not line:
                 break
-            buf += chunk
-            while "\n" in buf:
-                line, buf = buf.split("\n", 1)
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    msg = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                resp = process_message(msg)
-                if resp is not None:
-                    send(resp)
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            resp = process_message(msg)
+            if resp is not None:
+                send(resp)
         except (EOFError, KeyboardInterrupt):
             break
         except Exception as e:

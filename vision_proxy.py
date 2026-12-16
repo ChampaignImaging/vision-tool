@@ -191,10 +191,18 @@ def find_file(name, max_results=5):
 
 # ── Config loader ────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-_APPDATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "vision-tool")
-CONFIG_PATH = os.path.join(_APPDATA_DIR, "config.json")
-CONFIG_PATH_LOCAL = os.path.join(_SCRIPT_DIR, "config.json")
-BACKEND_MEMORY_PATH = os.path.join(_APPDATA_DIR, "backend_memory.json")
+
+def _xdg_dir(env, default):
+    """XDG base dir for this app: use $XDG_*_HOME if set, else ~/.config or
+    ~/.local/state. The repo's own config.json is a MIGRATION fallback only."""
+    base = os.environ.get(env) or os.path.join(os.path.expanduser("~"), default)
+    return os.path.join(base, "vision_tool")
+
+_CFG_DIR   = _xdg_dir("XDG_CONFIG_HOME", ".config")
+_STATE_DIR = _xdg_dir("XDG_STATE_HOME",  ".local/state")
+CONFIG_PATH         = os.path.join(_CFG_DIR, "config.json")
+CONFIG_PATH_LOCAL   = os.path.join(_SCRIPT_DIR, "config.json")   # migration fallback
+BACKEND_MEMORY_PATH = os.path.join(_STATE_DIR, "backend_memory.json")
 BACKEND_LIMIT_COOLDOWN = 24 * 60 * 60
 CAPABILITY_REFRESH_INTERVAL = 2 * 24 * 60 * 60
 CAPABILITY_REFRESH_STALE_AFTER = 30 * 60
@@ -229,17 +237,31 @@ def _api_http_base(value, default):
     return _local_http_base(value, default)
 
 
-def _find_config():
+def _migrate_config():
+    """One-time: if the user config is missing but the repo's config.json
+    exists, copy it into the XDG config dir so the live config no longer lives
+    inside the source tree. Returns the config path to use."""
     if os.path.isfile(CONFIG_PATH):
         return CONFIG_PATH
     if os.path.isfile(CONFIG_PATH_LOCAL):
-        return CONFIG_PATH_LOCAL
+        try:
+            _ensure_config_dir()
+            # migrate + then keep using the user-config copy
+            import shutil
+            shutil.copy2(CONFIG_PATH_LOCAL, CONFIG_PATH)
+        except Exception:
+            pass
+        return CONFIG_PATH if os.path.isfile(CONFIG_PATH) else CONFIG_PATH_LOCAL
     return CONFIG_PATH
+
+
+def _find_config():
+    return _migrate_config()
 
 
 def _ensure_config_dir():
     try:
-        os.makedirs(_APPDATA_DIR, exist_ok=True)
+        os.makedirs(_CFG_DIR, exist_ok=True)
     except Exception:
         pass
 
@@ -1582,7 +1604,7 @@ def _gemini_url(model, action="generateContent"):
     return f"{GEMINI_BASE}/{model}:{action}?key={CFG['GEMINI_API_KEY']}"
 
 
-def call_gemini(b64data, mime, prompt, model="gemini-2.5-flash"):
+def call_gemini(b64data, mime, prompt, model="gemini-3.6-flash"):
     payload = {
         "contents": [{"parts": [
             {"text": prompt},
@@ -1599,7 +1621,7 @@ def call_gemini(b64data, mime, prompt, model="gemini-2.5-flash"):
     return d["candidates"][0]["content"]["parts"][0]["text"]
 
 
-def call_gemini_multi(frames, prompt, model="gemini-2.5-flash"):
+def call_gemini_multi(frames, prompt, model="gemini-3.6-flash"):
     parts = [{"text": prompt}]
     for frame in frames:
         if isinstance(frame, dict):
@@ -1772,12 +1794,12 @@ def _build_strategies(kind, *args, prompt=""):
         frames = args[0]
         s = [
             # Google Gemini — tried first (fastest, most reliable)
-            ("\u2606 Gemini 2.5 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-2.5-flash")),
-            ("\u2606 Gemini 3 Flash Preview", lambda: call_gemini_multi(frames, prompt, "gemini-3-flash-preview")),
-            ("\u2606 Gemini 2.0 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-2.0-flash")),
-            ("\u2606 Gemini 2.0 Flash Lite", lambda: call_gemini_multi(frames, prompt, "gemini-2.0-flash-lite")),
-            ("\u2606 Gemini 2.5 Pro", lambda: call_gemini_multi(frames, prompt, "gemini-2.5-pro")),
-            ("\u2606 Gemini 3 Pro Preview", lambda: call_gemini_multi(frames, prompt, "gemini-3-pro-preview")),
+            ("\u2606 Gemini 3.6 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-3.6-flash")),
+            ("\u2606 Gemini 3.7 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-3.7-flash")),
+            ("\u2606 Gemini 3.5 Flash", lambda: call_gemini_multi(frames, prompt, "gemini-3.5-flash")),
+            ("\u2606 Gemini 3.1 Flash Lite", lambda: call_gemini_multi(frames, prompt, "gemini-3.1-flash-lite")),
+            ("\u2606 Gemini Flash Latest", lambda: call_gemini_multi(frames, prompt, "gemini-flash-latest")),
+            ("\u2606 Gemini 3.1 Pro Preview", lambda: call_gemini_multi(frames, prompt, "gemini-3.1-pro-preview")),
             # OpenAI / Anthropic
             ("\u2606 OpenAI gpt-4o-mini", lambda: call_openai_multi(frames, prompt, "gpt-4o-mini")),
             ("\u2606 Anthropic Claude Sonnet", lambda: call_anthropic_multi(frames, prompt, "claude-sonnet-4-5")),
@@ -1814,12 +1836,12 @@ def _build_strategies(kind, *args, prompt=""):
         img_b64, mime = args
         s = [
             # Google Gemini — tried first (fastest, most reliable)
-            ("\u2606 Gemini 2.5 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-2.5-flash")),
-            ("\u2606 Gemini 3 Flash Preview", lambda: call_gemini(img_b64, mime, prompt, "gemini-3-flash-preview")),
-            ("\u2606 Gemini 2.0 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-2.0-flash")),
-            ("\u2606 Gemini 2.0 Flash Lite", lambda: call_gemini(img_b64, mime, prompt, "gemini-2.0-flash-lite")),
-            ("\u2606 Gemini 2.5 Pro", lambda: call_gemini(img_b64, mime, prompt, "gemini-2.5-pro")),
-            ("\u2606 Gemini 3 Pro Preview", lambda: call_gemini(img_b64, mime, prompt, "gemini-3-pro-preview")),
+            ("\u2606 Gemini 3.6 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.6-flash")),
+            ("\u2606 Gemini 3.7 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.7-flash")),
+            ("\u2606 Gemini 3.5 Flash", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.5-flash")),
+            ("\u2606 Gemini 3.1 Flash Lite", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.1-flash-lite")),
+            ("\u2606 Gemini Flash Latest", lambda: call_gemini(img_b64, mime, prompt, "gemini-flash-latest")),
+            ("\u2606 Gemini 3.1 Pro Preview", lambda: call_gemini(img_b64, mime, prompt, "gemini-3.1-pro-preview")),
             # OpenAI / Anthropic
             ("\u2606 OpenAI gpt-4o-mini", lambda: call_openai(img_b64, mime, prompt, "gpt-4o-mini")),
             ("\u2606 Anthropic Claude Sonnet", lambda: call_anthropic(img_b64, mime, prompt, "claude-sonnet-4-5")),
@@ -1987,9 +2009,9 @@ def analyze(file_path, prompt="", model=None):
             )
         raise RuntimeError("No backends available — configure at least one API key (python setup.py)")
 
-    PER_CALL_TIMEOUT = 12
-    TOTAL_TIMEOUT = 25
-    FAST_TIMEOUT = 4
+    PER_CALL_TIMEOUT = 30
+    TOTAL_TIMEOUT = 90
+    FAST_TIMEOUT = 8
     FAST_SEQUENTIAL = min(2, len(strategies))
     warmup_memory = _has_unknown_backend_status(strategies, backend_memory)
     last_error = ""
@@ -2090,12 +2112,12 @@ def _list_models():
         # Zhipu AI
         ("\u2606 ZAI Glm-4.5-Flash",              "ZAI_API_KEY"),
         # Google Gemini
-        ("\u2606 Gemini 2.5 Flash",           "GEMINI_API_KEY"),
-        ("\u2606 Gemini 3 Flash Preview",     "GEMINI_API_KEY"),
-        ("\u2606 Gemini 2.0 Flash",           "GEMINI_API_KEY"),
-        ("\u2606 Gemini 2.0 Flash Lite",      "GEMINI_API_KEY"),
-        ("\u2606 Gemini 2.5 Pro",             "GEMINI_API_KEY"),
-        ("\u2606 Gemini 3 Pro Preview",       "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.6 Flash",           "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.7 Flash",           "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.5 Flash",           "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.1 Flash Lite",      "GEMINI_API_KEY"),
+        ("\u2606 Gemini Flash Latest",        "GEMINI_API_KEY"),
+        ("\u2606 Gemini 3.1 Pro Preview",     "GEMINI_API_KEY"),
         # OpenRouter
         ("\u2606 OpenRouter configured vision model", "OPENROUTER_API_KEY"),
         # First-party / gateway vision providers
